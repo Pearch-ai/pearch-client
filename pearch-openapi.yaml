@@ -419,7 +419,7 @@ paths:
         "401":
           description: Invalid API key
         "400":
-          description: Invalid request parameters. Changing fixed search parameters or enabling low-confidence fill for the first time on a saved thread returns `unsupported_thread_parameter_changes` and lists the unsupported changes.
+          description: Invalid request parameters. Changing fixed search parameters or enabling low-confidence fill for the first time on a saved thread returns `unsupported_thread_parameter_changes` and lists the unsupported changes. A place required by `query` that shares no area with any entry of `custom_filters.locations` returns `location_filter_conflict` instead of a search that cannot match anyone; the message and `details` (`query_text`, `query_locations`, `custom_filters_locations`) show what each place resolved to. Change the query place or the filter, for example by adding the query's place to `custom_filters.locations`; the same request returns the same error.
         "409":
           description: The thread has no reusable search state, or its saved filters cannot be rechecked for a requested profile refresh.
         "429":
