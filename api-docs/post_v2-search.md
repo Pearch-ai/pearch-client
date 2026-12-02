@@ -1,3 +1,19 @@
+## Exclude profiles with a saved blacklist
+
+Pass `docid_blacklist_id` to exclude profiles already in a saved blacklist. For example, use a list of people you have already contacted. [Create a blacklist](/reference/post_v2-search-blacklists) and [append profiles](/reference/post_v2-search-blacklists-id-append).
+
+Set `append_results_to_blacklist` to `true` on a new search to add the returned profiles to the same list in the background.
+
+```json
+{
+  "query": "Software engineers with Python experience in Germany",
+  "docid_blacklist_id": "49a0d484-dd84-4b5d-a0c3-229122858dab",
+  "append_results_to_blacklist": true
+}
+```
+
+The search response can arrive before the background append finishes. If the next search must exclude those profiles immediately, call [Append profiles](/reference/post_v2-search-blacklists-id-append) with the returned profile IDs and wait for it to succeed.
+
 ## Search by coordinates and radius
 
 In Fast search, you can specify a center and radius directly in `search_requirements`. Include the latitude, longitude, and distance unit in the requirement text, and set `must_have` to `true` when the location is mandatory.

@@ -262,6 +262,14 @@ paths:
                 exclude_liked_profiles:
                   type: boolean
                   description: Exclude profiles previously liked by the authenticated user.
+                docid_blacklist_id:
+                  type: string
+                  format: uuid
+                  description: Exclude members of a saved blacklist. A search thread keeps its original blacklist ID. Omit this field on later pages or send the same ID.
+                append_results_to_blacklist:
+                  type: boolean
+                  default: false
+                  description: Add profiles returned by this search to the saved blacklist in the background. Requires `docid_blacklist_id` and a new search without `thread_id`. The search response can arrive before the list is updated.
                 short_response:
                   type: boolean
                   description: Omit company details from each profile's work history.
@@ -436,6 +444,8 @@ paths:
 
         Return the number of profiles that match a natural-language `query`, structured `search_requirements`, or filters.
 
+        To exclude members of a saved blacklist from the count, pass its UUID as `docid_blacklist_id`. [Create a blacklist](/reference/post_v2-search-blacklists).
+
         Queries and search requirements use the same parsing and filtering behavior as a superfast search, but the endpoint does not return profiles. Custom-filter-only requests continue to use the optimized custom-filter count path unless `stats` is true.
 
         Set `stats` to true to aggregate canonical profile fields from a sample of up to 1,000 matching profiles. Repeated values are counted at most once per profile. The response reports the full matching count separately from the sampled profile count. Profile statistics add 5 credits to the request cost.
@@ -489,6 +499,10 @@ paths:
                     type: string
                 exclude_liked_profiles:
                   type: boolean
+                docid_blacklist_id:
+                  type: string
+                  format: uuid
+                  description: UUID of a saved blacklist. The count and any requested profile statistics exclude members of the list.
                 enable_custom_search:
                   type: boolean
                 stats:
@@ -537,6 +551,139 @@ paths:
           description: Rate limit exceeded. JSON body contains the triggered window, current value, and limit.
 
  
+  /v2/search/blacklists:
+    post:
+      operationId: post_v2-search-blacklists
+      summary: Create a blacklist
+      tags:
+        - Blacklists
+      description: |
+        Create an empty list of profiles to exclude from people searches or counts. The list belongs to your current workspace, or to your user account when you have no active workspace.
+
+        Save the returned `id`. [Add profiles](/reference/post_v2-search-blacklists-id-append), then pass that ID as `docid_blacklist_id` to [Search people profiles](/reference/post_v2-search) or [Count profiles](/reference/post_v2-search-count).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: A display name for the blacklist.
+                  example: Previously contacted
+      responses:
+        "201":
+          description: Blacklist created with zero members.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamedBlacklist'
+              example:
+                id: 49a0d484-dd84-4b5d-a0c3-229122858dab
+                name: Previously contacted
+                revision: f63bf3b3-5e4b-429e-b0b7-4a38cb7b0855
+                member_count: 0
+        "400":
+          description: Invalid request body or name.
+        "503":
+          description: Blacklist storage or indexing service is temporarily unavailable.
+
+  /v2/search/blacklists/{id}:
+    parameters:
+      - $ref: '#/components/parameters/NamedBlacklistId'
+    get:
+      operationId: get_v2-search-blacklists-id
+      summary: Get a blacklist
+      tags:
+        - Blacklists
+      description: Get the blacklist's name, current revision, and total number of members.
+      responses:
+        "200":
+          description: Current blacklist metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamedBlacklist'
+        "404":
+          $ref: '#/components/responses/NamedBlacklistNotFound'
+        "503":
+          description: Blacklist storage is temporarily unavailable.
+    delete:
+      operationId: delete_v2-search-blacklists-id
+      summary: Delete a blacklist
+      tags:
+        - Blacklists
+      description: Delete the entire blacklist. Future searches and counts that use this ID will fail.
+      responses:
+        "204":
+          description: Blacklist deleted.
+        "404":
+          $ref: '#/components/responses/NamedBlacklistNotFound'
+        "409":
+          description: The blacklist is being updated. Retry the request.
+        "503":
+          description: Blacklist storage is temporarily unavailable.
+
+  /v2/search/blacklists/{id}/append:
+    post:
+      operationId: post_v2-search-blacklists-id-append
+      summary: Append profiles to a blacklist
+      tags:
+        - Blacklists
+      description: |
+        Add profiles to an existing blacklist. Duplicate identifiers and existing members are ignored. The update is available to new searches and counts when the request succeeds. If any new profile is missing from the index, the entire append fails.
+
+        The member limit applies to the total number of unique profiles stored in the list. The default limits are 100 on Free Trial and 10,000 on Self-Service and Scale with Us. Higher limits are available by agreement.
+
+        To retry safely after a timeout, send the same `request_id` and profiles again. A successful retry returns the original append's revision and count. [Get a blacklist](/reference/get_v2-search-blacklists-id) for the current values.
+      parameters:
+        - $ref: '#/components/parameters/NamedBlacklistId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [add]
+              properties:
+                add:
+                  type: array
+                  minItems: 1
+                  description: One profile UUID, profile `docid`, or LinkedIn profile URL per item. Use the `docid` directly from a search result.
+                  items:
+                    type: string
+                  example:
+                    - example-profile
+                    - 0e08559f-8475-4da7-a5b2-dcab87faaf5d
+                request_id:
+                  type: string
+                  format: uuid
+                  description: An optional UUID generated by the caller for safe retries. Use a new UUID for each new append. The server generates one if omitted.
+                  example: 9592dab9-3688-4c3c-adc6-40e45ed9d9be
+      responses:
+        "200":
+          description: Append succeeded. The response includes the revision and total member count for this append.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamedBlacklistRevision'
+        "400":
+          description: Invalid request, a supplied profile is missing from the index, or the list would exceed your plan limit. A plan limit error returns code `docid_blacklist_too_large`.
+        "404":
+          $ref: '#/components/responses/NamedBlacklistNotFound'
+        "409":
+          description: The blacklist is being updated, or the same `request_id` was previously used with a different set of profiles. Returns code `blacklist_conflict`.
+        "413":
+          description: Request body exceeds the upload size limit. Split the profiles into smaller batches with a different request ID for each batch.
+        "503":
+          description: Blacklist storage or indexing service is temporarily unavailable.
+
   /v2/company:
     get:
       operationId: get_v2-company
@@ -2276,7 +2423,54 @@ paths:
           description: API key not found or owner-managed member API keys are unavailable
 
 components:
+  parameters:
+    NamedBlacklistId:
+      name: id
+      in: path
+      required: true
+      description: UUID returned when the blacklist was created.
+      schema:
+        type: string
+        format: uuid
+      example: 49a0d484-dd84-4b5d-a0c3-229122858dab
+  responses:
+    NamedBlacklistNotFound:
+      description: No blacklist with this ID is available to the current workspace or user account.
+      content:
+        application/json:
+          example:
+            http: 404
+            status: Blacklist not found.
+            code: blacklist_not_found
   schemas:
+    NamedBlacklistRevision:
+      type: object
+      required: [id, revision, member_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 49a0d484-dd84-4b5d-a0c3-229122858dab
+        revision:
+          type: string
+          format: uuid
+          description: Identifier for this version of the blacklist.
+          example: 69915505-6a65-422f-85ae-9658518389b0
+        member_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total number of unique profiles in this revision.
+          example: 2
+    NamedBlacklist:
+      allOf:
+        - $ref: '#/components/schemas/NamedBlacklistRevision'
+        - type: object
+          required: [name]
+          properties:
+            name:
+              type: string
+              example: Previously contacted
     ResponseSearchRequirement:
       type: object
       properties:
