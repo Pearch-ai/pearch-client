@@ -61,11 +61,13 @@ paths:
 
         Fast and Pro always evaluate candidate relevance. The optional `profile_scoring` parameter is accepted for backward compatibility but ignored: `true`, `false`, and omitting it do not change scoring, filtering, ranking, or whether `score` is returned. Setting it to `false` does not skip scoring or make the search faster. The legacy `type: "superfast"` value is an alias for Fast, with insights off by default; it does not disable scoring.
 
-        The public `score` is a coarse 1–4 grade, not the full ranking value. Fast's current binary scoring path checks whether candidates pass each mandatory requirement. Candidates that pass all mandatory requirements receive `score: 4`; candidates that fail a mandatory requirement receive `score: 1` and are rejected by that path. A page of only 4s is therefore expected and does not mean all candidates are equally relevant. Optional requirements can affect ranking even when they do not change this grade. Low-confidence fill results and other scoring paths can have different grades.
+        The public `score` is a coarse 1–4 candidate grade. In Fast's binary scoring path, candidates that pass all mandatory requirements receive `score: 4`. A page of grade-4 candidates can contain a range of relevance. Optional requirements can affect result order. Low-confidence fill results and other scoring paths can have different grades.
 
-        Fast's binary scoring path ranks accepted candidates using a more detailed internal match score. Pro orders results by its final relevance score. Preserve the API's returned order; sorting only by the public `score` does not reproduce the full ranking. Changing `profile_scoring` does not set a minimum-score filter.
+        Use the API's returned order to display candidates by relevance.
 
         Per-requirement explanations in `insights` are controlled separately by `insights` and `insights_items`, not by `profile_scoring`. Use `insights: false` when explanations are not needed; candidate scoring and filtering still run.
+
+        Fast and Pro return the `must_have` flag in `search_requirements` and, with insights enabled, text fields `match_level` and `priority` for each requirement in `search_results[].insights.query_insights`. `search_requirements_stats` reports aggregate shares by match level across evaluated candidates.
 
         Check out other parameters below to adjust speed vs quality and additional data that can be returned by the endpoint. 
 
@@ -158,7 +160,7 @@ paths:
                 insights:
                   type: boolean
                   default: true
-                  description: 'Enable detailed insights and analysis for search results, including per-requirement explanations and supporting profile quotes. See the `insights` output fields for details. Use `insights: false` if your product only needs relevant profiles without explanations; scoring, filtering, and ranking still run. This setting is independent of the ignored `profile_scoring` parameter. **Cost: 1 credit per candidate**'
+                  description: 'Enable per-requirement match labels, explanations, and supporting profile quotes. See the `insights` output fields for details. Use `insights: false` if your product only needs relevant profiles without explanations; scoring, filtering, and ranking still run. This setting is independent of the ignored `profile_scoring` parameter. **Cost: 1 credit per candidate**'
                 profile_scoring:
                   type: boolean
                   description: 'Accepted for backward compatibility and ignored. Fast and Pro always evaluate candidate relevance and return `score`, whether this parameter is true, false, or omitted. It does not control result filtering, order, per-requirement insights, or a minimum-score threshold. Omit it in new integrations.'
@@ -5195,8 +5197,8 @@ components:
         score:
           type: integer
           description: |
-            Coarse candidate relevance grade from 1 to 4, returned independently of `profile_scoring` in Fast and Pro. It is not the full ranking value or a match percentage.
-            Fast's current binary scoring path assigns 4 to candidates that pass all mandatory requirements and rejects candidates that fail one (grade 1). Accepted candidates can therefore all have grade 4 while their internal ranking scores differ. Optional requirements can influence ranking without changing this grade.
+            Coarse candidate relevance grade from 1 to 4, returned independently of `profile_scoring` in Fast and Pro.
+            Fast's binary scoring path assigns 4 to candidates that pass all mandatory requirements and rejects candidates that fail one (grade 1). A page of grade-4 candidates can contain a range of relevance. Optional requirements can affect result order.
             Other scoring paths can produce intermediate grades: 3 indicates partial mandatory-requirement alignment, and 2 can identify a low-confidence fill result. The grade alone is not a universal quality threshold across search modes. Preserve the API's returned order rather than re-ranking by this field.
           example: 4
           enum: [1, 2, 3, 4]
