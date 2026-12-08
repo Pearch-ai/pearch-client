@@ -359,6 +359,19 @@ class ResponseSearchRequirement(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+class FeedbackAssessment(BaseModel):
+    docid: str
+    decision: Literal["match", "miss", "unknown"]
+    reason_excerpt: str | None = None
+
+
+class RequirementFeedbackAnalysis(BaseModel):
+    search_requirement: str
+    must_have: bool
+    source: Literal["query", "feedback"]
+    assessments: List[FeedbackAssessment]
+
+
 class CompanyLeadResult(BaseModel):
     company: CompanyInfo | None = None
     leads: List[ScoredProfile] | None = Field(default_factory=list)
@@ -402,6 +415,7 @@ class V2SearchResponse(BaseModel):
     credits_used_total: int | None = None
     search_results: List[ScoredProfile] | None = Field(default_factory=list)
     search_requirements: List[ResponseSearchRequirement] | None = Field(default_factory=list)
+    feedback_analysis: List[RequirementFeedbackAnalysis] | None = None
     search_requirements_stats: List[SearchRequirementStats] | None = Field(default_factory=list)
     model_config = ConfigDict(extra="ignore")
 
@@ -549,9 +563,17 @@ class SearchRequirement(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ProfileSearchFeedback(BaseModel):
+    docid: str = Field(min_length=1)
+    label: Literal["positive", "negative"]
+    feedback: str
+    model_config = ConfigDict(extra="forbid")
+
+
 class V2SearchRequest(BaseModel):
     query: str | None = None
     search_requirements: List[SearchRequirement] | None = None
+    feedback: List[ProfileSearchFeedback] | None = Field(default=None, max_length=10)
     thread_id: str | None = None
     type: Literal["superfast", "fast", "pro"] | None = None
     time_budget: int | None = Field(default=None, gt=0)
