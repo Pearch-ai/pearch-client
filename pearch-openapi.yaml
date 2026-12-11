@@ -454,7 +454,7 @@ paths:
 
         Provide `query`, `search_requirements`, non-empty `custom_filters`, or `open_to_work: true`. Use `open_to_work: true` by itself for a filter-only count, or combine it with other criteria. Filters are ANDed with the derived search filters, matching `/v2/search` behavior. If both `query` and `search_requirements` are provided, `search_requirements` takes precedence.
 
-        Expect slower response for expected large counts. E.g. for title="manager" from "US" you should expect slower response and approximate=true in the response. For title="meteorologist" from "tokio" expect faster response and approximate=false in the response.
+        Counts for large matching populations may take longer.
 
         **Cost: 2 credits for a filter-only request; 5 credits when `query` or `search_requirements` is present, including requests that also contain custom filters; plus 5 credits when `stats=true`.**
 
@@ -527,10 +527,6 @@ paths:
                     type: integer
                     description: Estimated number of matching profiles.
                     example: 1234
-                  approximate:
-                    type: boolean
-                    description: True if not all backing index shards returned a count.
-                    example: false
                   uuid:
                     type: string
                     description: Unique identifier for this request.
