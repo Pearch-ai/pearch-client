@@ -127,6 +127,8 @@ paths:
                       must_have: true
                     - search_requirement: "has a sense of humor"
                       must_have: false
+                feedback:
+                  $ref: '#/components/schemas/ProfileSearchFeedback'
                 thread_id:
                   type: string
                   description: Identifier from a previous search response. Reuse it to page through saved ranked candidates. Omitted filters and formatting options use their saved settings when available.
@@ -375,6 +377,8 @@ paths:
                     description: The requirements the search ran on, in order. A search made from a natural-language `query` lists the requirements Pearch parsed from it. Search result feedback refers to a requirement by its `requirement_index`; take the numbers from this list rather than from your request, because Pearch may reword a requirement, for example by prefixing `Current role:`.
                     items:
                       $ref: '#/components/schemas/ResponseSearchRequirement'
+                  feedback_analysis:
+                    $ref: '#/components/schemas/SearchFeedbackAnalysis'
                   search_requirements_stats:
                     type: array
                     description: How the evaluated candidates matched each requirement, keyed by `requirement_index`. Empty when no candidate was evaluated.
@@ -2455,6 +2459,66 @@ components:
             name:
               type: string
               example: Previously contacted
+    ProfileSearchFeedback:
+      type: array
+      maxItems: 10
+      description: |
+        Pass up to ten distinct profiles to refine the current search. Use a profile docid, LinkedIn profile URL or profile UUID. Set `feedback` to an empty string for a label without a reason.
+        Positive profiles provide evidence across requirements. A negative profile affects a requirement only when its reason concerns that requirement. Reasons about outreach history do not affect qualification.
+        With a natural-language query, the search uses this evidence to separate and weight requirements. With explicit `search_requirements`, your requirements govern the search and `feedback_analysis` reports suggestions for review.
+        Feedback submitted through `/v2/search/feedback` records a review separately. Include the records you want applied in this request. To change feedback, start a new search without `thread_id`.
+      items:
+        type: object
+        additionalProperties: false
+        required: [docid, label, feedback]
+        properties:
+          docid:
+            type: string
+            minLength: 1
+          label:
+            type: string
+            enum: [positive, negative]
+          feedback:
+            type: string
+            description: Why this profile received its label.
+      example:
+        - docid: "example-seller"
+          label: positive
+          feedback: "She closed new-logo deals herself."
+        - docid: "example-account-manager"
+          label: negative
+          feedback: "Managed renewals only. We need someone who closed new logos."
+    SearchFeedbackAnalysis:
+      type: array
+      description: Per-requirement evidence from the profiles supplied in the request. Omitted when all profiles are negative and none of their reasons concern a qualification.
+      items:
+        type: object
+        required: [search_requirement, must_have, source, assessments]
+        properties:
+          search_requirement:
+            type: string
+          must_have:
+            type: boolean
+          source:
+            type: string
+            enum: [query, feedback]
+            description: The query supplies the requirement, or profile feedback introduces a preference.
+          assessments:
+            type: array
+            items:
+              type: object
+              required: [docid, decision, reason_excerpt]
+              properties:
+                docid:
+                  type: string
+                decision:
+                  type: string
+                  enum: [match, miss, unknown]
+                  description: Use unknown when the available evidence does not establish a match or a miss.
+                reason_excerpt:
+                  type: string
+                  nullable: true
+                  description: Text from the review that applies to this requirement, when available.
     ResponseSearchRequirement:
       type: object
       properties:
