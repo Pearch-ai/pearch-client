@@ -667,7 +667,6 @@ class V2SearchCountStats(BaseModel):
 
 class V2SearchCountResponse(BaseModel):
     count: int
-    approximate: bool | None = None
     uuid: str | None = None
     credits_used: int | None = None
     credits_remaining: int | None = None
