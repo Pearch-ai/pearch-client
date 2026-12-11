@@ -4,15 +4,9 @@ from pydantic import ValidationError
 from pearch.schema import V1ProfileResponse, V2SearchRequest, V2SearchResponse
 
 
-def test_search_request_sends_sources():
-    request = V2SearchRequest(query="family nurse practitioner in California", sources=["healthcare"])
-
-    assert request.model_dump(exclude_none=True, by_alias=True)["sources"] == ["healthcare"]
-
-
-@pytest.mark.parametrize("sources", [[], ["registry"]])
-def test_search_request_rejects_empty_or_unknown_sources(sources):
-    with pytest.raises(ValidationError):
+@pytest.mark.parametrize("sources", [None, [], ["healthcare"]])
+def test_search_request_rejects_removed_sources_parameter(sources):
+    with pytest.raises(ValidationError, match="Remove 'sources' from the request"):
         V2SearchRequest(query="family nurse practitioner in California", sources=sources)
 
 

@@ -580,7 +580,6 @@ class V2SearchRequest(BaseModel):
     offset: int | None = Field(default=None, ge=0)
     docid_blacklist: List[str] | None = None
     docid_whitelist: List[str] | None = None
-    sources: List[Literal["linkedin", "healthcare"]] | None = Field(default=None, min_length=1)
     require_emails: bool | None = None
     show_emails: bool | None = None
     require_phone_numbers: bool | None = None
@@ -589,6 +588,13 @@ class V2SearchRequest(BaseModel):
     free: bool | None = None
     async_: bool | None = Field(default=None, alias="async")
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_sources(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "sources" in data:
+            raise ValueError("Remove 'sources' from the request to search all data sources.")
+        return data
 
 
 class V2SearchCountRequest(BaseModel):

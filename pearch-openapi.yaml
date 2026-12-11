@@ -39,23 +39,13 @@ paths:
         - For highest quality results (30-180 seconds) use pro search with insights enabled: `{"query": "<YOUR QUERY HERE>", "type": "pro", "insights": true}`
         - For medium to high quality results use "fast" search (<50s). `{"query": "<YOUR QUERY HERE>", "type": "fast", "insights": true}`
 
-        ### Healthcare source (beta)
-
-        By default a search covers every data source: LinkedIn profiles and the US National Provider Identifier (NPI) registry of healthcare providers. Use `sources` to choose: `["linkedin"]` returns only LinkedIn profiles, and `["healthcare"]` returns only registry records.
-
-        The `healthcare` source adds about 6.8 million US healthcare providers from the CMS NPPES registry who have no matching LinkedIn profile: physicians, nurse practitioners, physician assistants, dentists, pharmacists, therapists, and other providers with an NPI. Most registered nurses have no NPI, so few of them are in the registry.
-
-        A registry record has `docid` `npi:<NPI>`, the `npi` field, and a null `linkedin_slug`. It carries the provider's specialty as `title` and the practice location. The `healthcare` object lists every specialty reported to the registry with its NUCC taxonomy code, license state, and license number, plus credentials and the date the NPI was issued. It has no work history.
-
-        With `reveal_phones`, a registry record returns the practice phone listed in the registry when no other provider shares that number, plus any phones and emails our contact providers find for the person. Expect fewer contacts than on LinkedIn profiles. Registry records cost the same as other profiles. When a registry record and a LinkedIn profile in the same results have the same name and state, only the LinkedIn profile is returned.
-
-        **The healthcare source is in beta.** Coverage, ranking, and contact enrichment for registry records may change, and you may run into bugs. Please report problems to [support@pearch.ai](mailto:support@pearch.ai).
-
         ### Pagination
 
         Send the previous response's `thread_id` with `limit` and `offset` to page through saved ranked candidates. The API applies page filters before the offset. You can change profile ID lists, liked-profile exclusions, contact filters and reveal options, freshness, insights, response formatting, and the time budget for each page.
 
         Omit fixed search parameters such as `query`, `search_requirements`, `custom_filters`, and `open_to_work`, or repeat their saved values. Empty fixed parameters are treated as omitted. Start a new search without `thread_id` to change the search criteria or retrieve more candidates.
+
+        Older threads created with a source restriction can still page through saved candidates. Start a new search to retrieve candidates across all sources.
 
         ### Scoring and result order
 
@@ -253,14 +243,6 @@ paths:
                     type: string
                   description: "List of profile docids to limit search results to. Only profiles with these docids will be returned. Registry records from the `healthcare` source use `npi:<NPI>` docids. Plan limit per request: Free Trial 100 profiles; Self-Service 10,000 profiles; Scale with Us 10,000 profiles, with higher limits by agreement. Exceeding the limit returns HTTP 400 with code `docid_whitelist_too_large`."
                   example: ["johndoe", "janedoe"]
-                sources:
-                  type: array
-                  minItems: 1
-                  items:
-                    type: string
-                    enum: [linkedin, healthcare]
-                  description: "Data sources to search; all sources by default. `linkedin` returns LinkedIn profiles. `healthcare` (**beta**) returns records from the US NPI registry of healthcare providers; see Healthcare source (beta) above. When paging with `thread_id`, omit `sources` or repeat its original value."
-                  example: ["healthcare"]
                 exclude_liked_profiles:
                   type: boolean
                   description: Exclude profiles previously liked by the authenticated user.

@@ -112,13 +112,12 @@ A new search returns HTTP 202. To poll, call `search(V2SearchRequest(thread_id=r
 
 ## Healthcare source (beta)
 
-By default `/v2/search` covers every data source: LinkedIn profiles and the US National Provider Identifier (NPI) registry of healthcare providers. Pass `sources` to choose: `["linkedin"]` returns only LinkedIn profiles, and `["healthcare"]` returns only registry records.
+Every new `/v2/search` covers all data sources, including LinkedIn profiles, GitHub profiles, and the US National Provider Identifier (NPI) registry of healthcare providers.
 
 ```python
 results = client.search(V2SearchRequest(
     query="family nurse practitioner in California",
     type="pro",
-    sources=["healthcare"],
     reveal_phones=True,
 ))
 for result in results.search_results:
