@@ -222,7 +222,10 @@ paths:
                   minimum: 1
                   maximum: 1000
                   default: 10
-                  description: The maximum number of search results to return. With `thread_id`, omitting it inherits the saved page size.
+                  description: |
+                    The maximum number of search results to return. By default, the API treats an explicit `limit` of 1 through 4 as 5, subject to your organization's settings and the 1,000-result pagination cap. The response may contain fewer profiles.
+
+                    With `thread_id`, omitting `limit` inherits the saved page size.
                 offset:
                   type: integer
                   minimum: 0
