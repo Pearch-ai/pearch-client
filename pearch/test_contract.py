@@ -88,7 +88,12 @@ async def test_search_filters_connections_independently_of_followers(client):
     )
     async with client:
         response = await client.search(request)
+        zero_count = await client.search_count(
+            V2SearchCountRequest(custom_filters=CustomFilters(max_linkedin_connections=0))
+        )
     assert_search_results(response)
+    assert zero_count.count > 0
+    assert zero_count.uuid
     for result in response.search_results:
         assert result.profile.connections_count is not None
         assert 100 <= result.profile.connections_count <= 200
