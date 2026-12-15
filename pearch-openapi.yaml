@@ -219,11 +219,11 @@ paths:
                   description: "Include phone numbers in search results if available. This returns all available phone numbers including personal and work numbers. **Cost: 6 credits per candidate, only charged if the candidate has at least one phone number**. Deprecated name: `show_phone_numbers`"
                 limit:
                   type: integer
-                  minimum: 1
+                  minimum: 5
                   maximum: 1000
                   default: 10
                   description: |
-                    The maximum number of search results to return. By default, the API treats an explicit `limit` of 1 through 4 as 5, subject to your organization's settings and the 1,000-result pagination cap. The response may contain fewer profiles.
+                    The maximum number of search results to return. The minimum `limit` is `5`.
 
                     With `thread_id`, omitting `limit` inherits the saved page size.
                 offset:
