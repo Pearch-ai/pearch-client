@@ -4195,12 +4195,22 @@ components:
           example: ["retired", "student only"]
         min_linkedin_followers:
           type: integer
-          description: Minimum number of LinkedIn followers
+          description: Minimum number of LinkedIn followers (not connections)
           example: 500
         max_linkedin_followers:
           type: integer
-          description: Maximum number of LinkedIn followers
+          description: Maximum number of LinkedIn followers (not connections)
           example: 10000
+        min_linkedin_connections:
+          type: integer
+          minimum: 0
+          description: Minimum number of LinkedIn connections, inclusive. Independent of followers. Profiles with unknown connection counts are excluded when this filter is set.
+          example: 100
+        max_linkedin_connections:
+          type: integer
+          minimum: 0
+          description: Maximum number of LinkedIn connections, inclusive. Independent of followers. Profiles with unknown connection counts are excluded when this filter is set.
+          example: 500
         min_total_experience_years:
           type: number
           description: Minimum total years of professional experience

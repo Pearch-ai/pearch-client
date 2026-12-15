@@ -509,6 +509,8 @@ class CustomFilters(BaseModel):
     keywords: List[str] | None = None
     min_linkedin_followers: int | None = None
     max_linkedin_followers: int | None = None
+    min_linkedin_connections: int | None = Field(default=None, ge=0)
+    max_linkedin_connections: int | None = Field(default=None, ge=0)
     min_total_experience_years: float | None = None
     max_total_experience_years: float | None = None
     min_estimated_age: float | None = None

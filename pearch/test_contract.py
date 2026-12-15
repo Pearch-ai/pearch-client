@@ -70,6 +70,33 @@ async def test_fast_search_returns_profiles(client):
 
 
 @pytest.mark.contract_full
+async def test_search_filters_connections_independently_of_followers(client):
+    request = V2SearchRequest(
+        query="Software engineers",
+        type="fast",
+        limit=2,
+        custom_filters=CustomFilters(
+            min_linkedin_connections=100,
+            max_linkedin_connections=200,
+            min_linkedin_followers=500,
+        ),
+        insights=False,
+        high_freshness=False,
+        profile_scoring=False,
+        reveal_emails=False,
+        reveal_phones=False,
+    )
+    async with client:
+        response = await client.search(request)
+    assert_search_results(response)
+    for result in response.search_results:
+        assert result.profile.connections_count is not None
+        assert 100 <= result.profile.connections_count <= 200
+        assert result.profile.followers_count is not None
+        assert result.profile.followers_count >= 500
+
+
+@pytest.mark.contract_full
 async def test_submitted_pro_search_returns_scored_profiles_with_insights(client):
     """Deprecated compatibility check. Don't use search_submit or get_search_status.
 
