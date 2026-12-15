@@ -118,7 +118,7 @@ async def test_search_count_finds_matching_profiles(client):
 @pytest.mark.contract_full
 async def test_company_leads_search_returns_companies_with_leads(client):
     request = V2SearchCompanyLeadsRequest(
-        company_query="ats companies",
+        company_query="ATS companies with 20 to 200 employees",
         lead_query="c-levels and founders",
         limit=5,
         leads_limit=1,
