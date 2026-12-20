@@ -38,7 +38,7 @@ Candidate profiles can include the following location fields when available:
 }
 ```
 
-With `high_freshness=True`, refreshed profiles include `employment_type` at `profile.experiences[].company_roles[].employment_type` when the source provides it. Values can include `Full-time`, `Part-time`, `Contract`, `Freelance`, or `Self-employed`. The SDK preserves the value on each role. The field is optional and may be absent or null when unavailable, including in older indexed profiles.
+The freshness add-on applies only to successfully refreshed profiles returned by the request. With `high_freshness=True`, refreshed profiles include `employment_type` at `profile.experiences[].company_roles[].employment_type` when the source provides it. Values can include `Full-time`, `Part-time`, `Contract`, `Freelance`, or `Self-employed`. The SDK preserves the value on each role. The field is optional and may be absent or null when unavailable, including in older indexed profiles.
 
 ## Rate Limits
 
@@ -133,6 +133,8 @@ The `healthcare` source adds about 6.8 million US healthcare providers from the 
 ## Count matching profiles (/v2/search/count)
 
 Use `search_count` to count profiles without returning profile records. It accepts a natural-language `query`, structured `search_requirements`, or `custom_filters`. Filters can be combined with either natural-language input.
+
+For a direct lookup by LinkedIn profile URL, search and count intersect the requested profiles with any supplied `docid_whitelist`. If the lists do not overlap, both endpoints return zero results and zero credits charged, with `stop_detail="profile_not_in_whitelist"`. Links used as examples in a search for similar people do not limit the results to those people.
 
 Count pricing depends on the request:
 

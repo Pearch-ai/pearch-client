@@ -43,6 +43,8 @@ paths:
 
         Send the previous response's `thread_id` with `limit` and `offset` to page through saved ranked candidates. The API applies page filters before the offset. You can change profile ID lists, liked-profile exclusions, contact filters and reveal options, freshness, insights, response formatting, and the time budget for each page.
 
+        When the query identifies specific people by LinkedIn profile URL, the search is limited to those people and any supplied `docid_whitelist` further restricts the list. References in requests for similar people or a wider group do not restrict the search to the linked profiles.
+
         Omit fixed search parameters such as `query`, `search_requirements`, `custom_filters`, and `open_to_work`, or repeat their saved values. Empty fixed parameters are treated as omitted. Start a new search without `thread_id` to change the search criteria or retrieve more candidates.
 
         Older threads created with a source restriction can still page through saved candidates. Start a new search to retrieve candidates across all sources.
@@ -97,7 +99,7 @@ paths:
 
         Retries run in the API worker, without a durable delivery queue. A process crash or restart can interrupt delivery, and delivery stops after the fourth failure. After HTTP 202, [poll with `thread_id`](https://apidocs.pearch.ai/docs/asynchronous-search#poll-for-results) to retrieve results if a callback is missed. When the original request returns HTTP 200, read the results from that response.
 
-        **Cost: (number of profiles returned) × (credits for `type` + `insights` + `high_freshness` + `reveal_emails` + `reveal_phones`).**
+        **The base search price applies per billable profile. Add-ons apply per delivered item. Freshness costs 2 credits only for each successfully refreshed profile.**
 
         **Rate limit: 60 actual search requests per user per 60 seconds.** Synchronous and asynchronous `/v2/search` executions share this limit with `/v2/search/count`. Fully cached thread reloads that do not run a new search use a separate higher limit of 120 cached requests per user per 60 seconds. When the rate limit is exceeded, the API returns HTTP 429 with details about the triggered window, current value, and limit.
 
@@ -164,7 +166,7 @@ paths:
                   type: boolean
                   default: false
                   description: |
-                    Enable real-time profile updates for fresher data. This downloads the most recent copies of profiles directly from source websites in real time (for example, LinkedIn). Refreshed roles include `employment_type` when the source provides it. **Cost: 2 credits per candidate**.
+                    Enable real-time profile updates for fresher data. This downloads the most recent copies of profiles directly from source websites in real time (for example, LinkedIn). Refreshed roles include `employment_type` when the source provides it. **Cost: 2 credits per successfully refreshed profile returned.**.
 
                     Enabling freshness on a page of a search originally run with freshness disabled refreshes and rechecks saved candidates. The request can return HTTP 409 if the original filters cannot be rechecked.
                 fill_with_low_confidence_results:
@@ -183,7 +185,7 @@ paths:
                 custom_filters_mode:
                   type: string
                   enum: [exact, smart]
-                  description: "Mode for handling custom filters. 'exact' - only use the passed custom_filters, no LLM-generated filters. 'smart' - merge custom_filters with LLM-generated filters."
+                  description: "In exact mode, retrieval and counts use only the supplied filters and explicit request constraints. Query text and requirements still guide ranking and relevance checks. Smart mode also uses generated filters. Start a new search to change modes."
                 strict_filters:
                   type: boolean
                   default: false
@@ -238,13 +240,13 @@ paths:
                   type: array
                   items:
                     type: string
-                  description: "List of profile docids to exclude from search results. Use this to filter out profiles that have already been seen or contacted. Registry records from the `healthcare` source use `npi:<NPI>` docids. Plan limit per request: Free Trial 100 profiles; Self-Service 10,000 profiles; Scale with Us 10,000 profiles, with higher limits by agreement. Exceeding the limit returns HTTP 400 with code `docid_blacklist_too_large`."
+                  description: "List of profile docids to exclude from search results. Use this to filter out profiles that have already been seen or contacted. Registry records from the `healthcare` source use `npi:<NPI>` docids. Plan limit per request: Free Trial 100 profiles; Self-Service 10,000 profiles; Scale with Us 10,000 profiles, with higher limits by agreement. Exceeding the limit returns HTTP 400 with code `docid_blacklist_too_large`. If the combined inline lists are too large to save, the request returns HTTP 400 with code `inline_docid_lists_too_large`. Use `docid_blacklist_id` for large exclusions or split `docid_whitelist` across requests."
                   example: ["johndoe", "janedoe"]
                 docid_whitelist:
                   type: array
                   items:
                     type: string
-                  description: "List of profile docids to limit search results to. Only profiles with these docids will be returned. Registry records from the `healthcare` source use `npi:<NPI>` docids. Plan limit per request: Free Trial 100 profiles; Self-Service 10,000 profiles; Scale with Us 10,000 profiles, with higher limits by agreement. Exceeding the limit returns HTTP 400 with code `docid_whitelist_too_large`."
+                  description: "List of profile docids to limit search results to. Only profiles with these docids will be returned. Registry records from the `healthcare` source use `npi:<NPI>` docids. Plan limit per request: Free Trial 100 profiles; Self-Service 10,000 profiles; Scale with Us 10,000 profiles, with higher limits by agreement. Exceeding the limit returns HTTP 400 with code `docid_whitelist_too_large`. If the combined inline lists are too large to save, the request returns HTTP 400 with code `inline_docid_lists_too_large`. Use `docid_blacklist_id` for large exclusions or split `docid_whitelist` across requests."
                   example: ["johndoe", "janedoe"]
                 exclude_liked_profiles:
                   type: boolean
@@ -354,6 +356,13 @@ paths:
 
                       On a saved page, `true` indicates an additional matching saved candidate or that candidate filtering ran out of time before the API could determine whether more matched. Check `stop_reason` for incomplete page processing.
                     example: true
+                  stop_detail:
+                    type: string
+                    enum: [few_new_matches, partial_search, profile_not_in_whitelist]
+                    description: |
+                      An optional clarification when the search ended early. `few_new_matches` means recent candidates yielded few additional matches. `partial_search` means only part of the search could be evaluated. In both cases more matches may exist. Use `has_more_results` to decide whether to request another page.
+
+                      `profile_not_in_whitelist` means the people requested by LinkedIn URL have no overlap with the supplied `docid_whitelist`. The search returns zero results and costs zero credits.
                   stop_reason:
                     type: string
                     enum: [target_reached, time_budget_exhausted, candidate_pool_exhausted]
@@ -439,6 +448,8 @@ paths:
 
         Provide `query`, `search_requirements`, non-empty `custom_filters`, or `open_to_work: true`. Use `open_to_work: true` by itself for a filter-only count, or combine it with other criteria. Filters are ANDed with the derived search filters, matching `/v2/search` behavior. If both `query` and `search_requirements` are provided, `search_requirements` takes precedence.
 
+        A direct LinkedIn profile lookup with no overlap with `docid_whitelist` returns zero results and costs zero credits, including when `stats` is requested.
+
         Expect slower response for expected large counts. E.g. for title="manager" from "US" you should expect slower response and approximate=true in the response. For title="meteorologist" from "tokio" expect faster response and approximate=false in the response.
 
         **Cost: 2 credits for a filter-only request; 5 credits when `query` or `search_requirements` is present, including requests that also contain custom filters; plus 5 credits when `stats=true`.**
@@ -475,12 +486,12 @@ paths:
                 strict_filters:
                   type: boolean
                 docid_blacklist:
-                  description: "Plan limit per request: Free Trial 100 profiles; Self-Service 10,000 profiles; Scale with Us 10,000 profiles, with higher limits by agreement. Exceeding the limit returns HTTP 400 with code `docid_blacklist_too_large`."
+                  description: "Plan limit per request: Free Trial 100 profiles; Self-Service 10,000 profiles; Scale with Us 10,000 profiles, with higher limits by agreement. Exceeding the limit returns HTTP 400 with code `docid_blacklist_too_large`. If the combined inline lists are too large to save, the request returns HTTP 400 with code `inline_docid_lists_too_large`. Use `docid_blacklist_id` for large exclusions or split `docid_whitelist` across requests."
                   type: array
                   items:
                     type: string
                 docid_whitelist:
-                  description: "Plan limit per request: Free Trial 100 profiles; Self-Service 10,000 profiles; Scale with Us 10,000 profiles, with higher limits by agreement. Exceeding the limit returns HTTP 400 with code `docid_whitelist_too_large`."
+                  description: "Plan limit per request: Free Trial 100 profiles; Self-Service 10,000 profiles; Scale with Us 10,000 profiles, with higher limits by agreement. Exceeding the limit returns HTTP 400 with code `docid_whitelist_too_large`. If the combined inline lists are too large to save, the request returns HTTP 400 with code `inline_docid_lists_too_large`. Use `docid_blacklist_id` for large exclusions or split `docid_whitelist` across requests."
                   type: array
                   items:
                     type: string
@@ -512,6 +523,10 @@ paths:
                     type: integer
                     description: Estimated number of matching profiles.
                     example: 1234
+                  stop_detail:
+                    type: string
+                    enum: [profile_not_in_whitelist]
+                    description: The profiles requested by URL were outside the supplied list. No credits were charged.
                   approximate:
                     type: boolean
                     description: True if not all backing index shards returned a count.
@@ -888,7 +903,7 @@ paths:
                 high_freshness:
                   type: boolean
                   default: false
-                  description: "Enable real-time profile updates for fresher lead data. This downloads the most recent copies of profiles directly from source websites in realtime (e.g. Linkedin). If you are ok with profiles that may be a few months outdated, and want to save ~30 seconds, turn off high_freshness. Refreshed roles include `employment_type` when the source provides it. **Cost: 1 credit per lead**"
+                  description: "Enable real-time profile updates for fresher lead data. This downloads the most recent copies of profiles directly from source websites in realtime (e.g. Linkedin). If you are ok with profiles that may be a few months outdated, and want to save ~30 seconds, turn off high_freshness. Refreshed roles include `employment_type` when the source provides it. **Cost: 1 credit per successfully refreshed lead returned.**"
                 company_high_freshness:
                   type: boolean
                   default: false
@@ -1840,6 +1855,8 @@ paths:
 
         **Costs: A UUID in `uuid` or `docid` costs 25 credits for masked enrichment. For a LinkedIn slug in `docid`, costs are additive: `with_profile` costs 1 credit, `high_freshness` costs 2 credits, and `reveal_emails` and `reveal_phones` cost 6 credits each when contact data is found. Looking up a profile by `email` costs 6 credits and is separate from `reveal_emails`.**
 
+        The `high_freshness` add-on applies only when the profile is successfully refreshed and returned.
+
         **Rate limit: 60 requests per user per 60 seconds.** When the rate limit is exceeded, the API returns HTTP 429 with details about the triggered window, current value, and limit.
       security:
         - bearerAuth: []
@@ -1872,7 +1889,7 @@ paths:
           required: false
           schema:
             type: boolean
-          description: "Enable real-time profile updates for fresher data. This downloads the most recent copies of profiles directly from source websites in realtime (e.g. Linkedin). If you are ok with profiles that may be a few months outdated, turn off high_freshness. Refreshed roles include `employment_type` when the source provides it. **Cost: 2 credits**"
+          description: "Enable real-time profile updates for fresher data. This downloads the most recent copies of profiles directly from source websites in realtime (e.g. Linkedin). If you are ok with profiles that may be a few months outdated, turn off high_freshness. Refreshed roles include `employment_type` when the source provides it. **Cost: 2 credits for a successful refresh.**"
           example: false
         - name: fast
           in: query
@@ -1940,6 +1957,8 @@ paths:
         A UUID in either `uuid` or `docid` uses masked profile enrichment, matching `GET /v1/profile` with either field. A LinkedIn slug in `docid` uses additive pricing per successful item.
 
         **Costs: A UUID in either `uuid` or `docid` costs 25 credits per successful item for masked enrichment. For a LinkedIn slug in `docid`, costs are additive per successful item: `with_profile` costs 1 credit, `high_freshness` costs 2 credits, `reveal_emails` costs 6 credits and `reveal_phones` costs 6 credits when the corresponding contact data is found, and resolving an `email` costs 6 credits.**
+
+        The `high_freshness` add-on applies only when the profile is successfully refreshed and returned.
 
         **Rate limit: 180 batch requests per user per 60 seconds.** A batch counts as one request regardless of its number of items. Batches containing email identifiers also count as one request against the account's daily email-lookup limit.
       security:
@@ -2669,7 +2688,7 @@ components:
         high_freshness:
           type: boolean
           default: false
-          description: "Enable realtime profile updates for every non-UUID item. Refreshed roles include `employment_type` when the source provides it. **Cost: 2 credits per successfully returned profile**"
+          description: "Enable realtime profile updates for every non-UUID item. Refreshed roles include `employment_type` when the source provides it. **Cost: 2 credits per successfully refreshed profile returned.**"
         reveal_emails:
           type: boolean
           default: false
@@ -3215,7 +3234,7 @@ components:
     CustomFiltersMode:
       type: string
       enum: [exact, smart]
-      description: "Mode for handling custom filters. 'exact' uses only the supplied custom filters; 'smart' merges them with LLM-generated filters."
+      description: "In exact mode, retrieval and counts use only the supplied filters and explicit request constraints. Query text and requirements still guide ranking and relevance checks. Smart mode also uses generated filters. Start a new search to change modes."
 
     LocationCoordinateFilter:
       type: object

@@ -397,6 +397,7 @@ class V2SearchResponse(BaseModel):
     total_estimate_is_lower_bound: bool | None = None
     has_more_results: bool | None = None
     stop_reason: str | None = None
+    stop_detail: str | None = None
     credits_remaining: int | None = None
     credits_used: int | None = None
     credits_used_total: int | None = None
@@ -675,6 +676,7 @@ class V2SearchCountStats(BaseModel):
 
 class V2SearchCountResponse(BaseModel):
     count: int
+    stop_detail: str | None = None
     approximate: bool | None = None
     uuid: str | None = None
     credits_used: int | None = None
