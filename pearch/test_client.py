@@ -65,6 +65,7 @@ from pearch.schema import (
 
 logger = logging.getLogger(__name__)
 
+SEARCH_PAGE_SIZE = 5
 TRANSIENT_PEARCH_API_STATUS_CODES = {429, 500, 502, 503, 504}
 
 
@@ -824,7 +825,7 @@ async def test_v2_fast_search():
     first_request = V2SearchRequest(
         query="Find me engineers in California speaking at least basic english working in software industry with experience at FAANG with 2+ years of experience and at least 500 followers and at least BS degree",
         type="fast",
-        limit=2,
+        limit=SEARCH_PAGE_SIZE,
         reveal_emails=True,
         reveal_phones=True,
         insights=True,
@@ -840,7 +841,7 @@ async def test_v2_fast_search():
     )
     generate_curl_command("search", first_request)
     response: V2SearchResponse = await AsyncPearchClient().search(first_request)
-    assert len(response.search_results) == 2
+    assert len(response.search_results) == SEARCH_PAGE_SIZE
     assert any(result.profile.linkedin_slug for result in response.search_results)
     assert all(len(result.profile.get_all_emails()) > 0 for result in response.search_results)
     assert all(len(result.profile.all_phone_numbers()) > 0 for result in response.search_results)
@@ -860,11 +861,11 @@ async def test_v2_search_requirements():
             SearchRequirement(search_requirement="with a sense of humor", must_have=False),
         ],
         type="fast",
-        limit=2,
+        limit=SEARCH_PAGE_SIZE,
     )
     generate_curl_command("search", request)
     response: V2SearchResponse = await AsyncPearchClient().search(request)
-    assert len(response.search_results) == 2
+    assert len(response.search_results) == SEARCH_PAGE_SIZE
     assert all(result.profile.linkedin_slug for result in response.search_results)
     await validate_must_have_requirements_with_openrouter(response)
     validate_credits(request, response)
@@ -877,7 +878,7 @@ async def test_v2_pro_search_generic():
     logger.info("Running a first query: Find me engineers in California speaking at least basic english working in software industry with experience at FAANG with 2+ years of experience and at least 500 followers and at least BS degree")
     first_request = V2SearchRequest(
         query="Find me engineers in California speaking at least basic english working in software industry with experience at FAANG with 2+ years of experience and at least 500 followers and at least BS degree",
-        limit=2,
+        limit=SEARCH_PAGE_SIZE,
         reveal_emails=True,
         reveal_phones=True,
         insights=True,
@@ -893,7 +894,7 @@ async def test_v2_pro_search_generic():
     )
     generate_curl_command("search", first_request)
     response: V2SearchResponse = await AsyncPearchClient().search(first_request)
-    assert len(response.search_results) == 2, "Expected 2 results, in the first query"
+    assert len(response.search_results) == SEARCH_PAGE_SIZE
     assert any(result.profile.linkedin_slug for result in response.search_results)
     assert all(len(result.profile.get_all_emails()) > 0 for result in response.search_results)
     assert all(len(result.profile.all_phone_numbers()) > 0 for result in response.search_results)
@@ -905,34 +906,34 @@ async def test_v2_pro_search_generic():
     await assert_recorded_api_call_credits(response)
 
     # second page
-    logger.info("Running a limit=2 offset=2 query")
+    logger.info("Loading the second page")
     second_request = V2SearchRequest(
-        limit=2,
-        offset=2,
+        limit=SEARCH_PAGE_SIZE,
+        offset=SEARCH_PAGE_SIZE,
         thread_id=thread_id,
     )
     generate_curl_command("search", second_request)
     response: V2SearchResponse = await AsyncPearchClient().search(second_request)
-    assert len(response.search_results) == 2, "Expected 2 results, in the second page query"
+    assert len(response.search_results) == SEARCH_PAGE_SIZE
     second_page_slugs = [r.profile.linkedin_slug for r in response.search_results]
     logger.info(f"Second page slugs: {second_page_slugs}")
     await validate_must_have_requirements_with_openrouter(response)
     validate_credits(first_request, response)
     await assert_recorded_api_call_credits(response)
 
-    logger.info("Running a limit=4 offset=0 query")
+    logger.info("Loading both pages together")
     show_more_request = V2SearchRequest(
-        limit=4,
+        limit=2 * SEARCH_PAGE_SIZE,
         offset=0,
         thread_id=thread_id,
     )
     generate_curl_command("search", show_more_request)
     response: V2SearchResponse = await AsyncPearchClient().search(show_more_request)
-    assert len(response.search_results) == 4, "Expected 4 results, in the show more query"
+    assert len(response.search_results) == 2 * SEARCH_PAGE_SIZE
     all_results = response.search_results
     all_result_slugs = [r.profile.linkedin_slug for r in all_results]
     logger.info(f"All results slugs: {all_result_slugs}")
-    assert len(set(all_result_slugs)) == 4
+    assert len(set(all_result_slugs)) == 2 * SEARCH_PAGE_SIZE
     assert set(all_result_slugs) == set(first_page_slugs + second_page_slugs)
     await validate_must_have_requirements_with_openrouter(response)
     validate_requested_insights_items(first_request, response)
@@ -945,7 +946,7 @@ async def test_v2_pro_search_generic():
     logger.info("Running a follow up query: who are at least 30 years old")
     third_request = V2SearchRequest(
         query="who are at least 30 years old",
-        limit=2,
+        limit=SEARCH_PAGE_SIZE,
         thread_id=thread_id,
     )
     generate_curl_command("search", third_request)
@@ -953,7 +954,7 @@ async def test_v2_pro_search_generic():
         await AsyncPearchClient().search(third_request)
 
     # The thread still serves pages, and a page it already holds costs nothing.
-    repeat_request = V2SearchRequest(limit=2, offset=2, thread_id=thread_id)
+    repeat_request = V2SearchRequest(limit=SEARCH_PAGE_SIZE, offset=SEARCH_PAGE_SIZE, thread_id=thread_id)
     response: V2SearchResponse = await AsyncPearchClient().search(repeat_request)
     assert [r.profile.linkedin_slug for r in response.search_results] == second_page_slugs
     assert response.credits_used == 0, "Cached results should not cost any credits"
@@ -1179,7 +1180,7 @@ async def test_deprecated_search_submit_and_status():
     first_submit_request = V2SearchRequest(
         query="software engineer",
         type="fast",
-        limit=2,
+        limit=SEARCH_PAGE_SIZE,
     )
     generate_curl_command("search_submit", first_submit_request)
     logger.info("Submitting first search request: software engineer")
@@ -1207,10 +1208,10 @@ async def test_deprecated_search_submit_and_status():
 
     second_submit_request = V2SearchRequest(
         thread_id=thread_id,
-        limit=4,  # "show more"
+        limit=2 * SEARCH_PAGE_SIZE,  # "show more"
     )
     generate_curl_command("search_submit", second_submit_request)
-    logger.info("Submitting second search request: show +2 more results")
+    logger.info("Requesting an additional page")
     submit_response = await AsyncPearchClient().search_submit(second_submit_request)
     task_id = submit_response.task_id
     assert submit_response.status == "pending"    
@@ -1220,7 +1221,7 @@ async def test_deprecated_search_submit_and_status():
         assert status_response.status != "failed"
         if status_response.status == "completed":
             all_results = status_response.result.search_results
-            new_results = status_response.result.search_results[2:4]  # Last 2 are new
+            new_results = all_results[SEARCH_PAGE_SIZE:]
             status_response.result.search_results = new_results
             validate_credits(first_submit_request, status_response.result)  # costs are the same as the first query
             status_response.result.search_results = all_results
@@ -1237,7 +1238,7 @@ async def test_async_search_v2():
     first_request = V2SearchRequest(
         query="software engineer",
         type="fast",
-        limit=2,
+        limit=SEARCH_PAGE_SIZE,
         async_=True,
     )
     generate_curl_command("search", first_request)
@@ -1264,7 +1265,7 @@ async def test_async_search_v2():
         thread_id=response.thread_id,
         query="in Seattle",
         type="fast",
-        limit=2,
+        limit=SEARCH_PAGE_SIZE,
         async_=True,
     )
     generate_curl_command("search", followup_request)
@@ -1275,8 +1276,8 @@ async def test_async_search_v2():
     # billing stays cumulative across both runs of the thread.
     more_request = V2SearchRequest(
         thread_id=response.thread_id,
-        offset=2,
-        limit=2,
+        offset=SEARCH_PAGE_SIZE,
+        limit=SEARCH_PAGE_SIZE,
         async_=True,
     )
     generate_curl_command("search", more_request)
@@ -1297,7 +1298,7 @@ async def test_filters():
     request = V2SearchRequest(
         query="software engineer",
         type="pro",
-        limit=2,
+        limit=SEARCH_PAGE_SIZE,
         filter_out_no_emails=True,
         filter_out_no_phones=True,
         custom_filters=CustomFilters(
@@ -1321,7 +1322,7 @@ async def test_filters():
     )
 
     response = await AsyncPearchClient().search(request)
-    assert len(response.search_results) == 2
+    assert len(response.search_results) == SEARCH_PAGE_SIZE
     assert all("United States" in str(result.profile.location) for result in response.search_results)
     assert all(result.profile.linkedin_slug for result in response.search_results)
     assert all(result.profile.has_emails and result.profile.has_phone_numbers for result in response.search_results)
