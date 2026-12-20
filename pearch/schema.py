@@ -234,7 +234,6 @@ class Profile(BaseModel):
     is_opentowork: bool | None = None
     is_hiring: bool | None = None
     total_experience_years: float | None = None
-    internship_experience_years: float | None = None
     estimated_age: float | None = None
     expertise: List[str] | None = Field(default_factory=list)
     github_handle: str | None = None

@@ -4232,11 +4232,11 @@ components:
           example: 500
         min_total_experience_years:
           type: number
-          description: Minimum years of professional experience, excluding internships. See Profile.total_experience_years.
+          description: Minimum total years of professional experience
           example: 5.5
         max_total_experience_years:
           type: number
-          description: Maximum years of professional experience, excluding internships. See Profile.total_experience_years.
+          description: Maximum total years of professional experience
           example: 15.5
         min_estimated_age:
           type: number
@@ -5035,17 +5035,8 @@ components:
           example: false
         total_experience_years:
           type: number
-          description: >-
-            Years of professional work, including part-time and contract jobs and work during study.
-            Overlapping months count once. Identified internships, volunteer work, study and amateur
-            sports participation are excluded. Omitted when professional tenure is unknown.
+          description: Total years of professional experience.
           example: 3.5
-        internship_experience_years:
-          type: number
-          description: >-
-            Years in identified internships, counted separately from professional experience.
-            Overlapping internships count once. Omitted when internship dates are unavailable.
-          example: 0.5
         estimated_age:
           type: number
           description: Estimated age of the candidate.
