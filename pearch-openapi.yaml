@@ -953,6 +953,10 @@ paths:
                     type: string
                     description: The current status of the query. One of `pending`, `Done`, `failed`.
                     example: "Done"
+                  stop_detail:
+                    type: string
+                    enum: [partial_search]
+                    description: Present when lead retrieval was incomplete. The response may omit matching leads.
                   total_estimate:
                     type: integer
                     description: The estimated total number of companies available.

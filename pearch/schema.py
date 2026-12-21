@@ -416,6 +416,7 @@ class V2SearchCompanyLeadsResponse(BaseModel):
     duration: float | None = None
     user: str | None = None
     status: str | None = None
+    stop_detail: Literal["partial_search"] | None = None
     total_estimate: int | None = None
     total_estimate_is_lower_bound: bool | None = None
     credits_remaining: int | None = None
