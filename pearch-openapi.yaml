@@ -538,7 +538,7 @@ paths:
                   credits_used:
                     type: integer
                     description: Credits charged for this request.
-                    example: 0
+                    example: 2
                   credits_remaining:
                     type: integer
                     description: Number of credits remaining after this request.
@@ -549,6 +549,8 @@ paths:
           description: Invalid API key
         "400":
           description: Invalid parameter values. JSON body contains the error message.
+        "402":
+          description: Insufficient credits to cover the count and any requested statistics.
         "429":
           description: Rate limit exceeded. JSON body contains the triggered window, current value, and limit.
 
