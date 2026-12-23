@@ -729,56 +729,6 @@ class V2CompanyResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
-class GithubDeveloperProfile(BaseModel):
-    github_handle: str | None = None
-    github_url: str | None = None
-    linkedin_handle: str | None = None
-    first_name: str | None = None
-    last_name: str | None = None
-    full_name: str | None = None
-    programming_languages: List[str] | None = Field(default_factory=list)
-    skills: List[Dict[str, Any]] | None = Field(default_factory=list)
-    oss_contributions: List[Dict[str, Any]] | None = Field(default_factory=list)
-    github_skills: List[Dict[str, Any]] | None = Field(default_factory=list)
-    github_skills_curated: List[Dict[str, Any]] | None = Field(default_factory=list)
-    github_oss_contributions: List[Dict[str, Any]] | None = Field(default_factory=list)
-    model_config = ConfigDict(extra="ignore")
-
-
-class GithubSearchResult(BaseModel):
-    profile: GithubDeveloperProfile | None = None
-    match_metadata: Dict[str, Any] | None = None
-    model_config = ConfigDict(extra="ignore")
-
-    @model_validator(mode="before")
-    @classmethod
-    def normalize_flat_result(cls, value):
-        if not isinstance(value, dict) or "profile" in value:
-            return value
-        profile = {key: item for key, item in value.items() if key != "match_metadata"}
-        return {
-            "profile": profile,
-            "match_metadata": value.get("match_metadata"),
-        }
-
-
-class V2GithubSearchRequest(BaseModel):
-    query: str = Field(min_length=1, max_length=16000)
-    locations: List[str] | None = None
-    limit: int | None = Field(default=None, ge=1, le=100)
-    model_config = ConfigDict(extra="forbid")
-
-
-class V2GithubSearchResponse(BaseModel):
-    query: str
-    results: List[GithubSearchResult] = Field(default_factory=list)
-    results_count: int
-    credits_remaining: int | None = None
-    credits_used: int | None = None
-    credits_breakdown: Dict[str, Any] | None = None
-    model_config = ConfigDict(extra="ignore")
-
-
 class V1SearchRequest(BaseModel):
     query: str | None = None
     type: str | None = None
